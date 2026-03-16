@@ -1,0 +1,20 @@
+{
+  "name": "ultramed-discord-bot",
+  "version": "1.0.0",
+  "description": "Discord AI bot for managing Ultramed Clinic Supabase data",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.0",
+    "@supabase/supabase-js": "^2.49.0",
+    "discord.js": "^14.16.0",
+    "dotenv": "^16.4.0",
+    "nextn": "file:../studio-master"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
