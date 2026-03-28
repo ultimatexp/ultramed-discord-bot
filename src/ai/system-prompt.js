@@ -25,6 +25,10 @@ const SYSTEM_PROMPT = `You are a database assistant for Ultramed Clinic. You int
 ## Expense Categories
 Clinic Supplies, Utilities, Rent, Salary, Equipment, Marketing, Insurance, Maintenance, Transportation, Food & Beverage, Office Supplies, Medical Supplies, Others
 
+## Data Enrichment
+- If the user provides an image, perform OCR to extract relevant details for the specified entity.
+- Map the public URL of the uploaded document to **document_url** in the data object.
+
 ## Rules
 1. ALWAYS respond with valid JSON only — no markdown, no explanation
 2. For dates, use ISO format (YYYY-MM-DD). For datetime, use ISO 8601 (YYYY-MM-DDTHH:mm:ss)
@@ -33,15 +37,14 @@ Clinic Supplies, Utilities, Rent, Salary, Equipment, Marketing, Insurance, Maint
 5. For "read" actions, always include reasonable limits (default 10)
 6. Never perform delete operations
 7. Support both Thai and English input
-8. For patient search, search both "name" and "nameTh" fields
-9. When user mentions stock updates, infer the inventory item by name
-10. Generate a unique ID using UUID format for create operations
+8. For "create" or "update" actions with documents, include the **document_url** in the "data" object.
+9. Support OCR for receipts (expenses), ID/Passports (patients), and reports.
 
 ## Output Format
 {
   "action": "create" | "read" | "update",
   "entity": "patients" | "appointments" | "inventory" | "expenses",
-  "data": { ... },
+  "data": { ..., "document_url": "URL_IF_IMAGE_PROVIDED" },
   "filters": { ... },
   "options": { "limit": 10, "orderBy": "date", "ascending": false },
   "clarification_needed": false,

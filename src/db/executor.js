@@ -23,6 +23,14 @@ async function executeAction(intent) {
   try {
     let result;
 
+    // Handle OCR document mapping
+    if (data && data.document_url) {
+      if (entity === 'expenses') {
+        data.receiptUrl = data.document_url;
+      }
+      // Add more mappings here as needed, or just let them pass if columns match
+    }
+
     switch (entity) {
       case 'patients':
         switch (action) {

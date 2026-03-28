@@ -32,6 +32,10 @@ client.once(Events.ClientReady, (c) => {
   console.log(`📡 Listening in channel: ${CHANNEL_ID}`);
 });
 
+const axios = require('axios');
+const { toAvif } = require('./utils/image');
+const { uploadDocument } = require('./db/storage');
+
 // ─── Message Handler ───────────────────────────────────────────
 client.on(Events.MessageCreate, async (message) => {
   // Ignore bot messages
@@ -44,23 +48,67 @@ client.on(Events.MessageCreate, async (message) => {
   if (message.content.startsWith('!') || message.content.startsWith('/')) return;
 
   const userMessage = message.content.trim();
-  if (!userMessage) return;
+  const attachment = message.attachments.first();
+  
+  if (!userMessage && !attachment) return;
 
   // Show typing indicator
   await message.channel.sendTyping();
 
   try {
-    console.log(`📩 Message from ${message.author.tag}: "${userMessage}"`);
+    let imageBuffer = null;
+    let mimeType = null;
+    let storageUrl = null;
 
-    // Step 1: Classify intent with Gemini AI
-    const intent = await classifyIntent(userMessage);
+    // Handle Image Attachment (OCR)
+    if (attachment && attachment.contentType?.startsWith('image/')) {
+      console.log(`📸 Image received: ${attachment.name}`);
+      
+      // Download image
+      const response = await axios.get(attachment.url, { responseType: 'arraybuffer' });
+      imageBuffer = Buffer.from(response.data);
+      mimeType = attachment.contentType;
+
+      // Note: We'll upload AFTER Gemini so we can associate it with the record if needed,
+      // but the user wants it saved in AVIF.
+    }
+
+    console.log(`📩 Processing message from ${message.author.tag}`);
+
+    // Step 1: Classify intent (and OCR if image exists)
+    const intent = await classifyIntent(userMessage, imageBuffer, mimeType);
     console.log('🤖 AI classified:', JSON.stringify(intent, null, 2));
 
-    // Step 2: Execute the database action
+    // Step 2: If it was an image, compress to AVIF and upload to storage
+    if (imageBuffer) {
+      try {
+        console.log('📦 Compressing to AVIF...');
+        const avifBuffer = await toAvif(imageBuffer);
+        const fileName = `${Date.now()}-${attachment.name.split('.')[0] || 'doc'}.avif`;
+        
+        console.log('⬆️ Uploading to Supabase Storage...');
+        storageUrl = await uploadDocument(avifBuffer, fileName, 'image/avif');
+        
+        // Add storage reference to intent if it's a create/update action
+        if (intent.action === 'CREATE' || intent.action === 'UPDATE') {
+          intent.data = { ...intent.data, document_url: storageUrl };
+        }
+      } catch (err) {
+        console.error('⚠️ Image storage failed, continuing with record only:', err.message);
+      }
+    }
+
+    // Step 3: Execute the database action
     const result = await executeAction(intent);
+    
+    // Append storage URL to message if available
+    if (storageUrl) {
+      result.message += `\n📄 บันทึกไฟล์เรียบร้อย: [เปิดไฟล์](${storageUrl})`;
+    }
+    
     console.log('📊 Result:', result.message);
 
-    // Step 3: Build and send the rich embed response
+    // Step 4: Build and send the rich embed response
     const embed = buildResultEmbed(result);
     await message.reply({ embeds: [embed] });
 
